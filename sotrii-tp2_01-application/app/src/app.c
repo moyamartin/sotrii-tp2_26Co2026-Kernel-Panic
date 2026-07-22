@@ -151,10 +151,13 @@ void app_init(void)
     configASSERT(pdPASS == ret);
 
     /* Open LED Active Object */
-    cycle_counter_reset();
-	ret = open_led_ao(LED_A);
-	uint32_t cycles = cycle_counter_get_time_us();
+    ret = open_led_ao(LED_A);
+    configASSERT(pdPASS == ret);
+	ret = open_led_ao(LED_B);
 	configASSERT(pdPASS == ret);
+	ret = open_led_ao(LED_C);
+	configASSERT(pdPASS == ret);
+
 
     /* Task System thread at priority 1 */
     ret = xTaskCreate(task_sys,							/* Pointer to the function thats implement the task. */
