@@ -1,0 +1,6 @@
+../app/src/task_led.c:87:12:open_led_ao	5
+../app/src/task_led.c:109:12:release_led_ao	3
+../app/src/task_led.c:122:12:send_led_ao	3
+../app/src/task_led.c:131:12:ioctl_led_ao	5
+../app/src/task_led.c:156:6:task_led	2
+../app/src/task_led.c:186:6:task_led_statechart	13
