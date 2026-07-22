@@ -82,13 +82,6 @@ typedef struct
 	TickType_t		tick;
 } led_sc_t;
 
-/* Structure of Task */
-typedef struct
-{
-	led_t *		led;
-	led_sc_t *	led_sc;
-} h_led_t;
-
 /** @brief List of commands supported by the AO */
 typedef enum {
 	LED_AO_IOCTL_GET_STATE,			///< Command to get LED state
@@ -102,15 +95,21 @@ typedef struct {
 	TickType_t 		tick;		///< Curent ticks of LED task
 } led_ao_state_t;
 
-/** @brief Active object control block */
+/** @brief Active object control block: queue/task plumbing, embedded (hidden) inside h_led_t */
 typedef struct {
-	led_id_t		id;				///< Which LED instance handles this AO
 	bool			initialized;	///< flag to check if AO has been properly initialized
 	TaskHandle_t 	task;			///< AO's task
 	QueueHandle_t	queue; 			///< AO's queue
-	h_led_t*		h_led;			///< pointer to h_led_t instance that contains the HW instance and the state chart
 	TickType_t		blink_period;	///< LED blink period, configurable via @ref LED_AO_IOCTL_SET_BLINK_PERIOD
 } led_ao_t;
+
+/* Structure of Task: hardware + statechart + the AO that drives it */
+typedef struct
+{
+	led_t *		led;
+	led_sc_t *	led_sc;
+	led_ao_t	ao;
+} h_led_t;
 
 /********************** external data declaration ****************************/
 

@@ -213,6 +213,8 @@ Como parte del TP, el subsistema de LEDs se refactorizó para exponerse como un 
 
 ### Estructura de datos (`task_led_attribute.h`)
 
+El Active Object quedó **oculto dentro de `h_led_t`**: en vez de que `led_ao_t` envuelva a `h_led_t` con un puntero (como en la primera versión), ahora es al revés — `led_ao_t` solo contiene el plumbing del AO (cola, tarea, flag de inicializado, período de blink) y se embebe como un campo más de `h_led_t`, junto al hardware y la statechart. Así, quien mira `h_led_t` desde afuera del módulo no distingue "hardware" de "AO": es un único handle por LED.
+
 ```c
 typedef enum {
     LED_AO_IOCTL_GET_STATE,
@@ -225,17 +227,23 @@ typedef struct {
     TickType_t    tick;
 } led_ao_state_t;
 
+/* Bloque de control del AO: ya no apunta a h_led_t, se embebe adentro */
 typedef struct {
-    led_id_t        id;             /* qué LED maneja esta instancia */
     bool            initialized;    /* guarda de doble open / uso post-release */
     TaskHandle_t    task;           /* tarea interna del AO */
     QueueHandle_t   queue;          /* cola propia del AO: mailbox / almacenamiento de datos */
-    h_led_t *       h_led;          /* hardware + statechart de ESE led */
     TickType_t      blink_period;   /* período de blink, configurable por ioctl */
 } led_ao_t;
+
+/* Hardware + statechart + AO, todo en un único handle por LED */
+typedef struct {
+    led_t *     led;
+    led_sc_t *  led_sc;
+    led_ao_t    ao;
+} h_led_t;
 ```
 
-Se mantiene un pool estático `led_ao_t led_ao[LED_QTY]` (uno por `LED_A`/`LED_B`/`LED_C`), sin allocación dinámica. Cada elemento se activa recién cuando se llama a `open_led_ao()` sobre ese id.
+En `task_led.c` se mantiene un pool `static h_led_t h_led[LED_QTY]` (uno por `LED_A`/`LED_B`/`LED_C`), sin allocación dinámica y sin exponerse fuera del archivo — nada fuera de `task_led.c` puede tocar `h_led[]` directamente, todo pasa por las 4 funciones de la API. Cada elemento se activa recién cuando se llama a `open_led_ao()` sobre ese id, seteando `h_led[id].ao.*`.
 
 ### API pública (`task_led.h` / `task_led.c`)
 

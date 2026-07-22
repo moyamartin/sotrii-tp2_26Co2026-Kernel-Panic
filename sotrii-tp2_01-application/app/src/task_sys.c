@@ -115,7 +115,7 @@ void task_sys_statechart(h_sys_t *h_sys_)
 				h_sys_->sys_sc->tick = ZERO;
 				h_sys_->sys_sc->ev_out = EV_SYS_ON;
 
-				send_led_ao(LED_A, h_sys_->sys_sc->ev_out);
+				send_led_ao(LED_B, h_sys_->sys_sc->ev_out);
 			}
 			else
 			{
@@ -132,7 +132,7 @@ void task_sys_statechart(h_sys_t *h_sys_)
 				h_sys_->sys_sc->tick = ZERO;
 				h_sys_->sys_sc->ev_out = EV_SYS_BLINK;
 				cycle_counter_reset();
-				send_led_ao(LED_A, h_sys_->sys_sc->ev_out);
+				send_led_ao(LED_B, h_sys_->sys_sc->ev_out);
 				uint32_t cycles = cycle_counter_get_time_us();
 			}
 			else
@@ -151,7 +151,7 @@ void task_sys_statechart(h_sys_t *h_sys_)
 				h_sys_->sys_sc->tick = ZERO;
 				h_sys_->sys_sc->ev_out = EV_SYS_OFF;
 
-				send_led_ao(LED_A, h_sys_->sys_sc->ev_out);
+				send_led_ao(LED_B, h_sys_->sys_sc->ev_out);
 			}
 			else
 			{

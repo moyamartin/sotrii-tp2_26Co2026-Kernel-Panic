@@ -60,13 +60,17 @@
 #define LED_AO_QUEUE_LEN	1ul
 
 /********************** internal data declaration ****************************/
-led_t led[LED_QTY] = {{LED_A, LED_A_PORT, LED_A_PIN, LED_A_OFF},
+static led_t led[LED_QTY] = {{LED_A, LED_A_PORT, LED_A_PIN, LED_A_OFF},
 			     	  {LED_B, LED_B_PORT, LED_B_PIN, LED_B_OFF},
 					  {LED_C, LED_C_PORT, LED_C_PIN, LED_C_OFF}};
 
-led_sc_t led_sc[LED_QTY] = {{ST_LED_OFF, EV_LED_NONE, ZERO},
+static led_sc_t led_sc[LED_QTY] = {{ST_LED_OFF, EV_LED_NONE, ZERO},
 							{ST_LED_OFF, EV_LED_NONE, ZERO},
 							{ST_LED_OFF, EV_LED_NONE, ZERO}};
+
+static h_led_t h_led[LED_QTY] = {{&led[LED_A], &led_sc[LED_A]},
+				    	  {&led[LED_B], &led_sc[LED_B]},
+						  {&led[LED_C], &led_sc[LED_C]}};
 
 /********************** internal functions declaration ***********************/
 void task_led(void *parameters);
@@ -77,55 +81,47 @@ void task_led_statechart(h_led_t *h_led_);
 /********************** external data declaration ****************************/
 uint32_t g_task_led_cnt;
 
-h_led_t h_led[LED_QTY] = {{&led[LED_A], &led_sc[LED_A]},
-				    	  {&led[LED_B], &led_sc[LED_B]},
-						  {&led[LED_C], &led_sc[LED_C]}};
-
-led_ao_t led_ao[LED_QTY];
-
 /********************** external functions definition ************************/
 BaseType_t open_led_ao(led_id_t id)
 {
 	char buff[64];
-	if(LED_QTY <= id || true == led_ao[id].initialized)
+	if(LED_QTY <= id || true == h_led[id].ao.initialized)
 	{
 		return pdFAIL;
 	}
-	led_ao[id].id = id;
-	led_ao[id].h_led = &h_led[id];
-	led_ao[id].blink_period = DEL_LED_BLINK;
-	led_ao[id].queue = xQueueCreate(LED_AO_QUEUE_LEN, sizeof(led_ev_t));
-	configASSERT(NULL != led_ao[id].queue);
+	h_led[id].ao.blink_period = DEL_LED_BLINK;
+	h_led[id].ao.queue = xQueueCreate(LED_AO_QUEUE_LEN, sizeof(led_ev_t));
+	configASSERT(NULL != h_led[id].ao.queue);
 	snprintf(buff, sizeof(buff), "Queue LED %d AO", (uint8_t)id);
-	vQueueAddToRegistry(led_ao[id].queue, buff);
+	vQueueAddToRegistry(h_led[id].ao.queue, buff);
 	snprintf(buff, sizeof(buff), "Task LED %d AO", (uint8_t)id);
 	BaseType_t ret = xTaskCreate(task_led, buff, (configMINIMAL_STACK_SIZE),
-					(void *)&led_ao[id], (tskIDLE_PRIORITY + 1ul), &led_ao[id].task);
+					(void *)&h_led[id], (tskIDLE_PRIORITY + 1ul), &h_led[id].ao.task);
 	configASSERT(pdPASS == ret);
-	led_ao[id].initialized = true;
+	h_led[id].ao.initialized = true;
 	return pdPASS;
 }
 
 BaseType_t release_led_ao(led_id_t id)
 {
-	if(LED_QTY <= id || false == led_ao[id].initialized)
+	if(LED_QTY <= id || false == h_led[id].ao.initialized)
 	{
 		return pdFAIL;
 	}
-	vTaskDelete(led_ao[id].task);
-	vQueueUnregisterQueue(led_ao[id].queue);
-	vQueueDelete(led_ao[id].queue);
-	led_ao[id].initialized = false;
+	vTaskDelete(h_led[id].ao.task);
+	vQueueUnregisterQueue(h_led[id].ao.queue);
+	vQueueDelete(h_led[id].ao.queue);
+	h_led[id].ao.initialized = false;
 	return pdPASS;
 }
 
 BaseType_t send_led_ao(led_id_t id, led_ev_t evt)
 {
-	if(LED_QTY <= id || false == led_ao[id].initialized)
+	if(LED_QTY <= id || false == h_led[id].ao.initialized)
 	{
 		return pdFAIL;
 	}
-	return xQueueSend(led_ao[id].queue, (void *)&evt, portMAX_DELAY);
+	return xQueueSend(h_led[id].ao.queue, (void *)&evt, portMAX_DELAY);
 }
 
 BaseType_t ioctl_led_ao(led_id_t id, led_ao_ioctl_cmd_t cmd, void *p_arg)
@@ -137,15 +133,17 @@ BaseType_t ioctl_led_ao(led_id_t id, led_ao_ioctl_cmd_t cmd, void *p_arg)
 	switch(cmd)
 	{
 		case LED_AO_IOCTL_GET_STATE:
+		{
 			led_ao_state_t *p_out = (led_ao_state_t *)p_arg;
 
-			p_out->state = led_ao[id].h_led->led_sc->state;
-			p_out->pin_state = led_ao[id].h_led->led->pin_state;
-			p_out->tick = led_ao[id].h_led->led_sc->tick;
+			p_out->state = h_led[id].led_sc->state;
+			p_out->pin_state = h_led[id].led->pin_state;
+			p_out->tick = h_led[id].led_sc->tick;
 
 			return pdPASS;
+		}
 		case LED_AO_IOCTL_SET_BLINK_PERIOD:
-			led_ao[id].blink_period = *(TickType_t *)p_arg;
+			h_led[id].ao.blink_period = *(TickType_t *)p_arg;
 			return pdPASS;
 		default:
 			return pdFAIL;
@@ -157,7 +155,7 @@ void task_led(void *parameters)
 {
 	/*  Declare & Initialize Task Function variables */
 	g_task_led_cnt = G_TASK_LED_CNT_INI;
-	led_ao_t *ao  = (led_ao_t *)parameters;
+	h_led_t *h_led_ = (h_led_t *)parameters;
 
 	/* Print out: Task Initialized */
 	LOGGER_INFO(" ");
@@ -170,13 +168,13 @@ void task_led(void *parameters)
 		g_task_led_cnt++;
 
 		/* Get Events to excite Statechart */
-		if (pdFAIL == xQueueReceive(ao->queue, (void *)&ao->h_led->led_sc->ev_in, (TickType_t)ZERO))
+		if (pdFAIL == xQueueReceive(h_led_->ao.queue, (void *)&h_led_->led_sc->ev_in, (TickType_t)ZERO))
 		{
-			ao->h_led->led_sc->ev_in = EV_LED_NONE;
+			h_led_->led_sc->ev_in = EV_LED_NONE;
 		}
 
 		/* Run Statechart */
-    	task_led_statechart(ao->h_led);
+    	task_led_statechart(h_led_);
 
     	/* We want this task to execute every 50 milliseconds. */
 		vTaskDelay(TASK_LED_DEL_MAX);

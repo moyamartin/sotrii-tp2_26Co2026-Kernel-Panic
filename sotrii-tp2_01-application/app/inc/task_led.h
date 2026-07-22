@@ -50,7 +50,6 @@ extern "C" {
 /********************** typedef **********************************************/
 
 /********************** external data declaration ****************************/
-extern led_ao_t led_ao[LED_QTY];
 
 /********************** external functions declaration ***********************/
 extern BaseType_t open_led_ao(led_id_t id);
