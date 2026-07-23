@@ -54,6 +54,7 @@
 #include "task_sys_attribute.h"
 #include "task_sys.h"
 #include "task_led_attribute.h"
+#include "task_led_interface.h"
 #include "task_led.h"
 
 /********************** macros and definitions *******************************/

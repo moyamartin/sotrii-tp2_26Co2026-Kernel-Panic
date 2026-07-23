@@ -108,7 +108,7 @@ typedef struct
 {
 	led_t *		led;
 	led_sc_t *	led_sc;
-	led_ao_t	ao;
+	led_ao_t *	ao;
 } h_led_t;
 
 /********************** external data declaration ****************************/

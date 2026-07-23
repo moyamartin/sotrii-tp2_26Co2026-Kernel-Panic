@@ -52,10 +52,7 @@ extern "C" {
 /********************** external data declaration ****************************/
 
 /********************** external functions declaration ***********************/
-extern BaseType_t open_led_ao(led_id_t id);
-extern BaseType_t release_led_ao(led_id_t id);
-extern BaseType_t send_led_ao(led_id_t id, led_ev_t ev);
-extern BaseType_t ioctl_led_ao(led_id_t id, led_ao_ioctl_cmd_t cmd, void *p_arg);
+
 
 /********************** End of CPP guard *************************************/
 #ifdef __cplusplus
