@@ -68,9 +68,11 @@ static led_sc_t led_sc[LED_QTY] = {{ST_LED_OFF, EV_LED_NONE, ZERO},
 							{ST_LED_OFF, EV_LED_NONE, ZERO},
 							{ST_LED_OFF, EV_LED_NONE, ZERO}};
 
-static h_led_t h_led[LED_QTY] = {{&led[LED_A], &led_sc[LED_A]},
-				    	  {&led[LED_B], &led_sc[LED_B]},
-						  {&led[LED_C], &led_sc[LED_C]}};
+static led_ao_t led_ao[LED_QTY] = {};
+
+static h_led_t h_led[LED_QTY] = {{&led[LED_A], &led_sc[LED_A], &led_ao[LED_A]},
+				    	  {&led[LED_B], &led_sc[LED_B], &led_ao[LED_B]},
+						  {&led[LED_C], &led_sc[LED_C],  &led_ao[LED_C]}};
 
 /********************** internal functions declaration ***********************/
 void task_led(void *parameters);
