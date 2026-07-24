@@ -7,4 +7,4 @@
 | :----- | :--------------------- | :------: | :-------: |
 | e2609 | MOYA, Martin Felipe | | Semana 06 |
 | e2612 | PORTUGAL SALOMON, Javier | | Semana 06 |
-| e2620 | VALDEZ, Boris Crisitan | | Semana 06 |
+| e2620 | VALDEZ, Boris Cristian | | Semana 06 |
