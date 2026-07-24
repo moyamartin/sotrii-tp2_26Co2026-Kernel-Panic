@@ -47,7 +47,9 @@
 #include "board.h"
 #include "app.h"
 #include "task_sys_attribute.h"
+#include "task_led_interface.h"
 #include "task_led.h"
+
 
 /********************** macros and definitions *******************************/
 #define G_TASK_SYS_CNT_INI	0ul
