@@ -50,7 +50,6 @@ extern "C" {
 /********************** typedef **********************************************/
 
 /********************** external data declaration ****************************/
-extern h_sys_t h_sys;
 
 /********************** external functions declaration ***********************/
 extern void task_sys(void *parameters);

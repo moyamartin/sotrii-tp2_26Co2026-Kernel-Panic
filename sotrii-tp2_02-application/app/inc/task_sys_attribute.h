@@ -44,6 +44,7 @@ extern "C" {
 
 /********************** inclusions *******************************************/
 #include "task_btn_attribute.h"
+#include <stdbool.h>
 
 /********************** macros ***********************************************/
 /* Events of Statechart */
@@ -58,11 +59,37 @@ typedef enum sys_st {ST_SYS_IDLE,
 					 ST_SYS_ACTIVE_1} sys_st_t;
 
 /********************** typedef **********************************************/
+typedef struct
+{
+	sys_ev_t event_type;
+	TickType_t tick;
+} sys_ao_evt_t;
+
+/** @brief List of commands supported by the AO */
+typedef enum {
+	SYS_AO_IOCTL_GET_STATE,		///< Command to get System state
+} sys_ao_ioctl_cmd_t;
+
+/** @brief Output payload for SYS_AO_IOCTL_GET_STATE */
+typedef struct {
+	sys_st_t	state;	///< state chart state
+	TickType_t	tick;	///< Current ticks of System task
+} sys_ao_state_t;
+
+typedef struct
+{
+	bool 			initialized;	///< flag to check if AO has been properly initialized
+	TaskHandle_t 	ao_task;		///< AO's task handler
+	QueueHandle_t	ao_queue; 		///< AO's queue;
+	sys_ao_evt_t	ao_evt;			///< Input event
+} sys_ao_t;
+
 /* Structure of Statechart */
 typedef struct
 {
 	sys_st_t		state;
 	sys_ev_t		ev_in;
+	TickType_t		tick_in;
 	TickType_t		tick;
 	sys_ev_t 		ev_out;
 	TickType_t	 	tick_out;
@@ -72,6 +99,7 @@ typedef struct
 typedef struct
 {
 	sys_sc_t *	sys_sc;
+	sys_ao_t *  sys_ao;
 } h_sys_t;
 
 /********************** external data declaration ****************************/

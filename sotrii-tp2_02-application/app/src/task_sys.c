@@ -1,4 +1,4 @@
-/*
+	/*
  * Copyright (c) 2026 Sebastian Bedin <sebabedin@gmail.com> &
  * 					  Juan Manuel Cruz <jcruz@fi.uba.ar> <jcruz@frba.utn.edu.ar>.
  * All rights reserved.
@@ -47,6 +47,8 @@
 #include "board.h"
 #include "app.h"
 #include "task_sys_attribute.h"
+#include "task_sys_interface.h"
+#include "task_led_interface.h"
 #include "task_led.h"
 
 /********************** macros and definitions *******************************/
@@ -58,20 +60,64 @@
 #define TASK_SYS_DEL_ZERO	(pdMS_TO_TICKS(0ul))
 #define TASK_SYS_DEL_MAX	DEL_SYS_MIN
 
+#define SYS_AO_QUEUE_LEN	4ul
+
 /********************** internal data declaration ****************************/
-sys_sc_t sys_sc = {ST_SYS_IDLE, EV_SYS_OFF, ZERO, EV_SYS_NONE, ZERO};
+sys_sc_t sys_sc = {ST_SYS_IDLE, EV_SYS_OFF, ZERO, ZERO, EV_SYS_NONE, ZERO};
 
 /********************** internal functions declaration ***********************/
 void task_sys_statechart(h_sys_t *h_sys_);
-
+void task_sys(void *parameters);
 /********************** internal data definition *****************************/
 
 /********************** external data declaration ****************************/
 uint32_t g_task_sys_cnt;
 
-h_sys_t h_sys = {&sys_sc};
+sys_ao_t sys_ao = {0};
+
+h_sys_t h_sys = {&sys_sc, &sys_ao};
 
 /********************** external functions definition ************************/
+BaseType_t open_sys_ao(void)
+{
+	if(true == h_sys.sys_ao->initialized)
+	{
+		return pdFAIL;
+	}
+	h_sys.sys_ao->ao_queue = xQueueCreate(SYS_AO_QUEUE_LEN, sizeof(sys_ao_evt_t));
+	configASSERT(NULL != h_sys.sys_ao->ao_queue);
+	vQueueAddToRegistry(h_sys.sys_ao->ao_queue, "Queue Sys");
+	BaseType_t ret = xTaskCreate(task_sys, "Task Sys AO", (configMINIMAL_STACK_SIZE),
+					(void *)&h_sys, (tskIDLE_PRIORITY + 1ul), &h_sys.sys_ao->ao_task);
+	configASSERT(pdPASS == ret);
+	h_sys.sys_ao->initialized = true;
+	return pdPASS;
+}
+
+BaseType_t release_sys_ao(void)
+{
+	if(false == h_sys.sys_ao->initialized)
+	{
+		return pdFAIL;
+	}
+	vTaskDelete(h_sys.sys_ao->ao_task);
+	vQueueUnregisterQueue(h_sys.sys_ao->ao_queue);
+	vQueueDelete(h_sys.sys_ao->ao_queue);
+	h_sys.sys_ao->initialized = false;
+	return pdPASS;
+}
+
+BaseType_t send_sys_ao(sys_ev_t ev, TickType_t tick)
+{
+	if(false == h_sys.sys_ao->initialized)
+	{
+		return pdFAIL;
+	}
+	sys_ao_evt_t evt = {ev, tick};
+	return xQueueSend(h_sys.sys_ao->ao_queue, (void *)&evt, portMAX_DELAY);
+}
+
+
 /* Task thread */
 void task_sys(void *parameters)
 {
@@ -88,11 +134,15 @@ void task_sys(void *parameters)
     {
 		/* Update Task Counter */
 		g_task_sys_cnt++;
-
 		/* Get Events to excite Statechart */
-		if (pdFAIL == xQueueReceive(h_sys_task_q, (void *)&p_h_sys->sys_sc->ev_in, (TickType_t)ZERO))
+		if (pdFAIL == xQueueReceive(h_sys.sys_ao->ao_queue, (void *)&h_sys.sys_ao->ao_evt, (TickType_t)ZERO))
 		{
 			p_h_sys->sys_sc->ev_in = EV_SYS_NONE;
+		}
+		else
+		{
+			p_h_sys->sys_sc->ev_in = h_sys.sys_ao->ao_evt.event_type;
+			p_h_sys->sys_sc->tick_in = h_sys.sys_ao->ao_evt.tick;
 		}
 
 		/* Run Statechart */
@@ -112,7 +162,7 @@ void task_sys_statechart(h_sys_t *h_sys_)
 			if (EV_SYS_ON == h_sys_->sys_sc->ev_in)
 			{
 				h_sys_->sys_sc->state = ST_SYS_ACTIVE_0;
-				h_sys_->sys_sc->tick = ZERO;
+				h_sys_->sys_sc->tick = h_sys_->sys_sc->tick_in;
 				h_sys_->sys_sc->ev_out = EV_SYS_ON;
 
 				send_led_ao(LED_B, h_sys_->sys_sc->ev_out);
@@ -129,7 +179,7 @@ void task_sys_statechart(h_sys_t *h_sys_)
 			if (EV_SYS_ON == h_sys_->sys_sc->ev_in)
 			{
 				h_sys_->sys_sc->state = ST_SYS_ACTIVE_1;
-				h_sys_->sys_sc->tick = ZERO;
+				h_sys_->sys_sc->tick = h_sys_->sys_sc->tick_in;
 				h_sys_->sys_sc->ev_out = EV_SYS_BLINK;
 				cycle_counter_reset();
 				send_led_ao(LED_B, h_sys_->sys_sc->ev_out);
@@ -148,7 +198,7 @@ void task_sys_statechart(h_sys_t *h_sys_)
 			if (EV_SYS_ON == h_sys_->sys_sc->ev_in)
 			{
 				h_sys_->sys_sc->state = ST_SYS_IDLE;
-				h_sys_->sys_sc->tick = ZERO;
+				h_sys_->sys_sc->tick = h_sys_->sys_sc->tick_in;
 				h_sys_->sys_sc->ev_out = EV_SYS_OFF;
 
 				send_led_ao(LED_B, h_sys_->sys_sc->ev_out);

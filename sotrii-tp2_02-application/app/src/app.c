@@ -160,14 +160,8 @@ void app_init(void)
 
 
     /* Task System thread at priority 1 */
-    ret = xTaskCreate(task_sys,							/* Pointer to the function thats implement the task. */
-					  "Task Sys     ",					/* Text name for the task. This is to facilitate debugging only. */
-					  (configMINIMAL_STACK_SIZE),		/* Stack depth in words. */
-					  (void *)&h_sys,					/* We are using the task parameter. */
-					  (tskIDLE_PRIORITY + 1ul),			/* This task will run at priority 1. */
-					  &h_task_sys);						/* We are using a variable as task handle. */
-
-    /* Check the thread was created successfully. */
+	ret = open_sys_ao();
+    /* Check the SYS AO was created successfully. */
     configASSERT(pdPASS == ret);
 
     /* Task Button thread at priority 1 */
