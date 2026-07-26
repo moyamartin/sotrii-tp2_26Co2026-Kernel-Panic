@@ -90,8 +90,6 @@ QueueHandle_t h_sys_task_q;
 TaskHandle_t h_task_a;
 TaskHandle_t h_task_b;
 TaskHandle_t h_task_btn;
-TaskHandle_t h_task_sys;
-TaskHandle_t h_task_led;
 
 /********************** external functions definition ************************/
 void app_init(void)
