@@ -221,47 +221,9 @@ este diseño, pero deja poco margen si `task_led` se demorara.
 Las secciones 1 a 7 describen el diseño original del TP, donde `app_init()` creaba
 explícitamente las colas `h_sys_task_q` y `h_led_task_q` y cada tarea las leía o escribía en
 forma directa. A partir de acá se documenta la evolución hacia el patrón Active Object (AO):
-primero se aplicó a `task_led`, y en esta sesión se replicó el mismo patrón para `task_sys`.
+primero se aplicó a `task_led`, y en este ejercicio se replicó el mismo patrón para `task_sys`.
 Con esto cada módulo pasa a poseer su propia tarea y su propia cola, ocultas detrás de una
 interfaz pública; las colas globales originales quedan sin uso (ver 8.5).
-
-### 8.1 Qué es un Active Object acá
-
-Cada módulo (LED, SYS) encapsula su tarea FreeRTOS propia (antes creada centralizadamente en
-`app_init()`, ahora la crea el propio módulo), su cola propia de eventos de entrada (antes una
-cola global compartida, creada también en `app_init()`), y un control block (`led_ao_t` /
-`sys_ao_t`) con el estado del AO: si está inicializado, el handle de la tarea, el handle de la
-cola.
-
-Cada módulo expone una interfaz uniforme de 4 funciones en `task_*_interface.h`. `open_*_ao`
-crea la cola y la tarea, equivalente a lo que antes hacía `app_init()` con
-`xQueueCreate`/`xTaskCreate`. `release_*_ao` destruye la tarea y la cola. `send_*_ao` encola un
-evento para que el AO lo procese, en reemplazo del `xQueueSend` directo que antes hacía
-cualquier tarea sobre la cola global. Y `ioctl_*_ao` consulta o configura el AO desde afuera sin
-tocar sus datos internos directamente, por ejemplo para leer el estado actual.
-
-El resto de la aplicación deja de conocer que existen colas o tareas: solo llama a estas 4
-funciones. `task_led.h`/`task_sys.h` ya no exponen ni la cola, ni el handle de tarea, ni la
-estructura de datos (`h_led`/`h_sys` pasan a ser internos de cada `.c`), solo declaran la
-función `task_led`/`task_sys` (la que corre el bucle infinito), de uso interno: la necesita
-`open_*_ao` para el `xTaskCreate`.
-
-### 8.2 AO de LED (`task_led_attribute.h` / `task_led_interface.h` / `task_led.c`)
-
-Soporta múltiples instancias: `led_ao_t led_ao[LED_QTY]`, hay un AO con su propia cola y tarea
-por cada LED (`LED_A`, `LED_B`, `LED_C`). Por eso su interfaz sí recibe `led_id_t id` en las 4
-funciones. `led_ao_t` incluye `initialized`, `task`, `queue`, y además `blink_period`, el
-período de parpadeo, ahora configurable en caliente vía
-`ioctl_led_ao(LED_AO_IOCTL_SET_BLINK_PERIOD, ...)` (antes era la constante fija
-`DEL_LED_BLINK`). `h_led_t` suma un tercer campo, `led_ao_t * ao`, además de `led`/`led_sc` que
-ya existían.
-
-`app_init()` (`app.c:154-159`) reemplaza la vieja creación manual de la tarea LED por tres
-llamadas: `open_led_ao(LED_A)`, `open_led_ao(LED_B)`, `open_led_ao(LED_C)`.
-
-`ioctl_led_ao(LED_AO_IOCTL_GET_STATE, ...)` devuelve `led_ao_state_t {state, pin_state, tick}`,
-la única forma de inspeccionar el estado de un LED desde afuera hoy, ya que `h_led` dejó de ser
-visible fuera de `task_led.c`.
 
 ### 8.3 AO de SYS (`task_sys_attribute.h` / `task_sys_interface.h` / `task_sys.c`)
 
@@ -361,12 +323,3 @@ pin físico.
 Ya no queda ninguna cola global creada por `app_init()` que las tareas lean o escriban entre sí
 de forma directa: `h_led_task_q` (LED) y `h_sys_task_q` (SYS) quedan reemplazadas por las colas
 internas de cada AO.
-
-### 8.5 Cabo suelto: `app.c` / `app.h` sin terminar de limpiar
-
-`app.c` y `app.h` todavía declaran y crean `h_sys_task_q` (`app.c:83,119-121`) y los handles
-`h_task_sys`/`h_task_led` (`app.c:93-94`), heredados del diseño anterior a los AO. Ya nadie los
-lee ni los usa, ni `task_btn` ni `task_sys` los tocan desde que se movieron a `send_sys_ao`/
-`open_sys_ao`, así que quedaron como código muerto. No rompen la compilación ni el
-funcionamiento, pero podrían eliminarse en una limpieza posterior junto con
-`#define QUEUE_LENGTH_`/`QUEUE_ITEM_SIZE_` (`app.c:64-65`), que tampoco se usan para nada más.
